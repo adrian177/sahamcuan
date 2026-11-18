@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bacaRapor, tulisRapor } from "@/lib/raporStore";
+import { bacaRapor, perbaruiRapor, tulisRapor } from "@/lib/raporStore";
 import type { EntriRapor } from "@/lib/rapor";
 
 const beli: EntriRapor = {
@@ -44,5 +44,22 @@ describe("raporStore", () => {
     await tulisRapor([], p);
     await writeFile(p, '{"a":1}');
     expect(await bacaRapor(p)).toEqual([]);
+  });
+
+  test("dua tulisRapor paralel tidak gagal dan file tetap valid", async () => {
+    await Promise.all([tulisRapor([beli], p), tulisRapor([{ ...beli, kode: "BBBB" }], p)]);
+    expect((await bacaRapor(p)).length).toBe(1);
+  });
+
+  test("dua perbaruiRapor paralel tidak kehilangan update", async () => {
+    const tambah = (kode: string) => (r: EntriRapor[]) => [...r, { ...beli, kode, tanggal: kode }];
+    await Promise.all([perbaruiRapor(tambah("2026-07-01"), p), perbaruiRapor(tambah("2026-07-02"), p)]);
+    expect((await bacaRapor(p)).map((e) => e.kode).sort()).toEqual(["2026-07-01", "2026-07-02"]);
+  });
+
+  test("perbaruiRapor mengembalikan null → file tidak ditulis", async () => {
+    const r = await perbaruiRapor(() => null, p);
+    expect(r).toEqual([]);
+    await expect(readdir(join(dir, "data"))).rejects.toThrow();
   });
 });

@@ -24,16 +24,48 @@ export async function bacaRapor(p: string = defaultPath()): Promise<EntriRapor[]
   } catch (e) {
     const cadangan = path.join(path.dirname(p), `rapor.rusak-${Date.now()}.json`);
     console.error(`Rapor rusak, dicadangkan ke ${cadangan}:`, e);
-    await rename(p, cadangan);
+    try {
+      await rename(p, cadangan);
+    } catch (galat) {
+      // Pembaca lain sudah memindahkannya lebih dulu.
+      if ((galat as NodeJS.ErrnoException).code !== "ENOENT") throw galat;
+    }
     return [];
   }
 }
 
 export async function tulisRapor(r: EntriRapor[], p: string = defaultPath()): Promise<void> {
   await mkdir(path.dirname(p), { recursive: true });
-  const sementara = `${p}.tmp`;
+  const sementara = `${p}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
   await writeFile(sementara, JSON.stringify(r, null, 2), "utf8");
   await rename(sementara, p);
+}
+
+// Kunci di globalThis: setiap route bisa memuat salinan modul sendiri, jadi
+// kunci di level modul tidak cukup untuk menyerialkan baca-ubah-tulis.
+const KUNCI = Symbol.for("sahamcuan.kunciRapor");
+type GlobalKunci = typeof globalThis & { [KUNCI]?: Promise<unknown> };
+
+function denganKunci<T>(fn: () => Promise<T>): Promise<T> {
+  const g = globalThis as GlobalKunci;
+  const sebelum = g[KUNCI] ?? Promise.resolve();
+  const jalan = sebelum.catch(() => {}).then(fn);
+  g[KUNCI] = jalan.catch(() => {});
+  return jalan;
+}
+
+/** Baca → ubah → tulis secara berurutan. `ubah` mengembalikan null bila tidak ada perubahan. */
+export function perbaruiRapor(
+  ubah: (r: EntriRapor[]) => EntriRapor[] | null | Promise<EntriRapor[] | null>,
+  p: string = defaultPath(),
+): Promise<EntriRapor[]> {
+  return denganKunci(async () => {
+    const lama = await bacaRapor(p);
+    const baru = await ubah(lama);
+    if (baru === null) return lama;
+    await tulisRapor(baru, p);
+    return baru;
+  });
 }
 
 export async function catatHasilKeRapor(
@@ -42,8 +74,7 @@ export async function catatHasilKeRapor(
   ihsg: DataSaham | null,
 ): Promise<void> {
   try {
-    const rapor = await bacaRapor();
-    await tulisRapor(catatRun(rapor, entriDariHasil(h, kandidat, ihsg)));
+    await perbaruiRapor((rapor) => catatRun(rapor, entriDariHasil(h, kandidat, ihsg)));
   } catch (e) {
     // Rapor gagal ditulis tidak boleh menggagalkan analisis.
     console.error("Gagal menulis rapor:", e);
