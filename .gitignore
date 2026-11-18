@@ -44,3 +44,6 @@ next-env.d.ts
 # session scratch (not part of the project)
 .superpowers/
 .claude/settings.local.json
+
+# rapor akurasi lokal
+/data/

@@ -7,6 +7,7 @@ import { hitungIndikator, type Indikator } from "@/lib/indicators";
 import { levelTrading, skorTotal } from "@/lib/trading";
 import { mintaKeputusan } from "@/lib/gemini";
 import { skenario, formatWIB } from "@/lib/marketHours";
+import { catatHasilKeRapor } from "@/lib/raporStore";
 import type { HasilAnalisis, KeputusanGemini, SahamHasil } from "@/lib/schema";
 
 export class GalatDataHarga extends Error {
@@ -35,7 +36,7 @@ const depsBawaan: DepsAnalisis = {
     }
   },
   putuskan: mintaKeputusan,
-  catatRapor: async () => {},
+  catatRapor: catatHasilKeRapor,
   now: () => new Date(),
 };
 
