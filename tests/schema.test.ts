@@ -1,55 +1,76 @@
 import { describe, expect, test } from "vitest";
-import { HasilAnalisisSchema, ekstrakJson } from "@/lib/schema";
+import { HasilAnalisisSchema, KeputusanGeminiSchema, ekstrakJson } from "@/lib/schema";
 
-const contohValid = {
+const kondisiPasar = {
+  arahIhsg: "Menguat 0,4% ke 7.850",
+  support: "7.800",
+  resistance: "7.900",
+  netAsing: "Net buy Rp 350 miliar",
+  sentimenGlobal: "Bursa Asia mayoritas hijau",
+};
+
+const pilihanContoh = {
+  kode: "BBRI",
+  skorBerita: 70,
+  alasan: [{ poin: "Buyback Rp 3 T diumumkan", sumber: "CNBC Indonesia", tanggal: "19 Jul 2026" }],
+  risiko: ["Tekanan jual asing jika rupiah melemah"],
+};
+
+const keputusanContoh = { kondisiPasar, pilihan: [pilihanContoh] };
+
+describe("KeputusanGeminiSchema", () => {
+  test("valid diterima, ditolak default []", () => {
+    expect(KeputusanGeminiSchema.parse(keputusanContoh).ditolak).toEqual([]);
+  });
+  test("nol pilihan diterima", () => {
+    expect(KeputusanGeminiSchema.parse({ ...keputusanContoh, pilihan: [] }).pilihan).toHaveLength(0);
+  });
+  test("skorBerita di luar 0..100 ditolak", () => {
+    const rusak = { ...keputusanContoh, pilihan: [{ ...pilihanContoh, skorBerita: 120 }] };
+    expect(() => KeputusanGeminiSchema.parse(rusak)).toThrow();
+  });
+  test("lebih dari 3 pilihan ditolak", () => {
+    expect(() => KeputusanGeminiSchema.parse({ ...keputusanContoh, pilihan: Array(4).fill(pilihanContoh) })).toThrow();
+  });
+});
+
+const sahamContoh = {
+  kode: "BBRI",
+  nama: "Bank Rakyat Indonesia",
+  hargaTerkini: 5200,
+  waktuHarga: "Senin, 20 Jul 2026 15.30 WIB",
+  skor: { total: 74, teknikal: 76, berita: 70 },
+  teknikal: { perubahanHariIni: 1.2, posisiPenutupan: 0.85, rasioVolume: 1.6, ma20: 5050 },
+  alasan: pilihanContoh.alasan,
+  trading: { entry: 5200, target: 5275, cutloss: 5125 },
+  risiko: pilihanContoh.risiko,
+};
+
+const hasilContoh = {
   dibuatPada: "Senin, 20 Jul 2026 15.32 WIB",
   skenario: "penutupan-hari-ini",
-  kondisiPasar: {
-    arahIhsg: "Menguat 0,4% ke 7.850",
-    support: "7.800",
-    resistance: "7.900",
-    netAsing: "Net buy Rp 350 miliar",
-    sentimenGlobal: "Bursa Asia mayoritas hijau",
-  },
-  saham: [
-    {
-      kode: "BBRI",
-      nama: "Bank Rakyat Indonesia",
-      hargaTerkini: "5.200",
-      skor: { total: 82, katalis: 85, konsensus: 80, momentum: 78, fundamental: 84 },
-      alasan: [
-        { poin: "Buyback Rp 3 T diumumkan", sumber: "CNBC Indonesia", tanggal: "19 Jul 2026" },
-      ],
-      trading: { entry: "5.150-5.200", target: "5.450", cutloss: "5.050" },
-      risiko: ["Tekanan jual asing jika rupiah melemah"],
-    },
-  ],
-  kandidatGugur: [{ kode: "XXXX", alasanGugur: "Likuiditas rendah, bukan LQ45/IDX80" }],
+  masukRapor: true,
+  kondisiPasar: { ...kondisiPasar, ihsg: { close: 7850, perubahanHariIni: 0.4 } },
+  saham: [sahamContoh],
 };
 
 describe("HasilAnalisisSchema", () => {
-  test("menerima payload valid", () => {
-    expect(() => HasilAnalisisSchema.parse(contohValid)).not.toThrow();
+  test("menerima payload valid, kandidatGugur default []", () => {
+    expect(HasilAnalisisSchema.parse(hasilContoh).kandidatGugur).toEqual([]);
   });
-  test("menerima 0 saham (tidak ada yang layak)", () => {
-    const nol = { ...contohValid, saham: [], catatan: "Tidak ada kandidat meyakinkan hari ini" };
-    expect(HasilAnalisisSchema.parse(nol).saham).toHaveLength(0);
+  test("ihsg boleh null", () => {
+    const h = { ...hasilContoh, kondisiPasar: { ...kondisiPasar, ihsg: null } };
+    expect(() => HasilAnalisisSchema.parse(h)).not.toThrow();
+  });
+  test("harga harus angka", () => {
+    const h = { ...hasilContoh, saham: [{ ...sahamContoh, hargaTerkini: "5.200" }] };
+    expect(() => HasilAnalisisSchema.parse(h)).toThrow();
   });
   test("menolak lebih dari 3 saham", () => {
-    const empat = { ...contohValid, saham: Array(4).fill(contohValid.saham[0]) };
-    expect(() => HasilAnalisisSchema.parse(empat)).toThrow();
-  });
-  test("menolak skor di luar 0-100", () => {
-    const rusak = structuredClone(contohValid);
-    rusak.saham[0].skor.total = 150;
-    expect(() => HasilAnalisisSchema.parse(rusak)).toThrow();
-  });
-  test("kandidatGugur default [] bila tidak ada", () => {
-    const { kandidatGugur: _buang, ...tanpa } = contohValid;
-    expect(HasilAnalisisSchema.parse(tanpa).kandidatGugur).toEqual([]);
+    expect(() => HasilAnalisisSchema.parse({ ...hasilContoh, saham: Array(4).fill(sahamContoh) })).toThrow();
   });
   test("menolak skenario tak dikenal", () => {
-    expect(() => HasilAnalisisSchema.parse({ ...contohValid, skenario: "lusa" })).toThrow();
+    expect(() => HasilAnalisisSchema.parse({ ...hasilContoh, skenario: "lusa" })).toThrow();
   });
 });
 
