@@ -23,6 +23,10 @@ describe("parseChartYahoo", () => {
     );
   });
 
+  test("waktuPasar dari meta.regularMarketTime", () => {
+    expect(parseChartYahoo(fixture).waktuPasar).toBe(fixture.chart.result[0].meta.regularMarketTime);
+  });
+
   test("bentuk salah → throw", () => {
     expect(() => parseChartYahoo({ chart: { result: null } })).toThrow();
     expect(() => parseChartYahoo("bukan json")).toThrow();

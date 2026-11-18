@@ -14,7 +14,7 @@ type Kuotasi = {
   volume: (number | null)[];
 };
 
-export function parseChartYahoo(json: unknown): { nama: string; bars: Bar[] } {
+export function parseChartYahoo(json: unknown): { nama: string; bars: Bar[]; waktuPasar?: number } {
   const hasil = (json as { chart?: { result?: unknown[] | null } })?.chart?.result?.[0] as
     | { meta?: Record<string, unknown>; timestamp?: number[]; indicators?: { quote?: Kuotasi[] } }
     | undefined;
@@ -39,7 +39,10 @@ export function parseChartYahoo(json: unknown): { nama: string; bars: Bar[] } {
       volume: volume!,
     });
   });
-  return { nama, bars };
+  // Yahoo memberi stempel waktu bar harian di awal sesi (09:00 WIB);
+  // waktu harga terakhir yang sebenarnya ada di meta.regularMarketTime.
+  const waktuPasar = typeof meta.regularMarketTime === "number" ? meta.regularMarketTime : undefined;
+  return { nama, bars, waktuPasar };
 }
 
 function simbol(kode: string): string {
@@ -53,8 +56,8 @@ async function sekaliAmbil(kode: string, fetchFn: typeof fetch): Promise<DataSah
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Yahoo HTTP ${res.status} untuk ${kode}`);
-  const { nama, bars } = parseChartYahoo(await res.json());
-  return { kode, nama, bars };
+  const { nama, bars, waktuPasar } = parseChartYahoo(await res.json());
+  return { kode, nama, bars, waktuPasar };
 }
 
 export async function ambilHarian(kode: string, fetchFn: typeof fetch = fetch): Promise<DataSaham> {

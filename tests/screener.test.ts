@@ -72,6 +72,14 @@ describe("saring", () => {
     expect(hasil.gugur).toContainEqual({ kode: "BASI", alasan: "Data harga hari ini belum tersedia" });
   });
 
+  test("waktuBar memakai waktuPasar bila tanggalnya sama dengan bar terakhir", () => {
+    const s = sahamSehat("WKTU", 1, "2026-07-20");
+    const waktuPasar = Math.floor(Date.parse("2026-07-20T15:43:00+07:00") / 1000);
+    expect(saring([{ ...s, waktuPasar }]).lolos[0].waktuBar).toBe(waktuPasar);
+    const kemarin = Math.floor(Date.parse("2026-07-17T15:43:00+07:00") / 1000);
+    expect(saring([{ ...s, waktuPasar: kemarin }]).lolos[0].waktuBar).toBe(s.bars.at(-1)!.waktu);
+  });
+
   test("saham suspensi (volume nol) gugur, tidak lolos", () => {
     const s = sahamSehat("SUSP", 1);
     s.bars.forEach((b) => (b.volume = 0));

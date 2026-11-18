@@ -1,5 +1,6 @@
 // Saringan teknikal: saham dengan tren turun tidak pernah sampai ke AI.
 import { hitungIndikator, type Bar, type Indikator } from "@/lib/indicators";
+import { tanggalWIB } from "@/lib/marketHours";
 
 // Ambang awal — disetel ulang setelah rapor akurasi terkumpul.
 export const AMBANG = {
@@ -11,7 +12,7 @@ export const AMBANG = {
   nilaiTransaksiMin: 20_000_000_000, // Rp per hari (rata-rata 20 hari)
 } as const;
 
-export type DataSaham = { kode: string; nama: string; bars: Bar[] };
+export type DataSaham = { kode: string; nama: string; bars: Bar[]; waktuPasar?: number };
 
 export type Kandidat = {
   kode: string;
@@ -79,7 +80,10 @@ export function saring(
       nama: d.nama,
       indikator: ind,
       skorTeknikal: skorTeknikal(ind),
-      waktuBar: akhir.waktu,
+      waktuBar:
+        d.waktuPasar !== undefined && tanggalWIB(new Date(d.waktuPasar * 1000)) === akhir.tanggal
+          ? d.waktuPasar
+          : akhir.waktu,
       tanggalBar: akhir.tanggal,
     });
   }
