@@ -21,21 +21,33 @@ sepenuhnya di tangan pengguna.
 ## Cara pakai
 
 Jalankan pada **15:30–15:45 WIB** hari bursa (jendela ideal), klik
-**Cari Saham Terbaik**, tunggu ±1–2 menit. Di luar jam itu aplikasi tetap
+**Cari Saham Terbaik**, tunggu ±1–2 menit. Hanya run di jendela ini (sebelum 15:50) yang masuk rapor. Di luar jam itu aplikasi tetap
 jalan dengan peringatan yang sesuai (mis. pasar tutup → analisis diarahkan
-untuk pembukaan hari bursa berikutnya). Riwayat 5 pencarian terakhir tersimpan
-di browser (localStorage).
+untuk pembukaan hari bursa berikutnya).
 
 ## Cara kerja
 
-- `POST /api/analyze` memanggil Gemini satu kali dengan tool `googleSearch`
-  aktif. Model mencari sendiri: rekomendasi sekuritas ≤3 hari, kondisi IHSG,
-  katalis, dan sentimen global — lalu menyusun skor berbobot (katalis 30%,
-  konsensus 25%, momentum + dana asing 25%, fundamental 20%) dan memilih
-  maksimal 3 saham likuid (LQ45/IDX80).
-- Hasil dikembalikan sebagai JSON, divalidasi dengan Zod (`lib/schema.ts`);
-  bila JSON tidak valid, ada satu kali percobaan ulang.
-- Logika status sesi pasar WIB murni ada di `lib/marketHours.ts`.
+Alur "data dulu, AI belakangan":
+
+1. **Data bursa.** `POST /api/analyze` mengambil data harian 6 bulan ±95 saham
+   likuid (LQ45/IDX80, daftar di `lib/universe.ts`) dan IHSG dari Yahoo
+   Finance (gratis, tertunda ±10–15 menit).
+2. **Saringan teknikal** (`lib/screener.ts`). Saham hanya lolos bila harga di
+   atas MA20 yang sedang naik, perubahan hari ini −1% s.d. +7%, tidak turun
+   >5% dalam 3 hari, penutupan kuat, volume di atas rata-rata, dan nilai
+   transaksi ≥ Rp 20 miliar/hari. 10 teratas lanjut ke langkah berikut. Bila
+   tidak ada yang lolos, Gemini tidak dipanggil.
+3. **Gemini + Google Search** memeriksa berita/katalis/risiko kandidat dan
+   memilih maksimal 3 — hanya dari daftar kandidat.
+4. **Angka dihitung kode**: harga dari bursa, skor total = 60% teknikal + 40%
+   berita, target/cutloss = harga ± 0,7 × ATR14, dibulatkan ke fraksi IDX.
+5. **Rapor akurasi**: run sebelum 15:50 WIB di hari bursa dicatat ke
+   `data/rapor.json` (pick AI, kandidat lain, IHSG). Setelah hari bursa
+   berikutnya tutup, `GET /api/rapor` menilai apakah harga naik dan
+   menampilkan perbandingan Pick AI vs Saringan saja vs IHSG.
+
+Riwayat 5 pencarian terakhir tersimpan di browser (kunci
+`sahamcuan-riwayat-v2`; riwayat versi lama tidak terbawa).
 
 ## Perintah
 

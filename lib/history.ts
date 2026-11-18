@@ -1,6 +1,6 @@
 import type { HasilAnalisis } from "@/lib/schema";
 
-export const KUNCI_RIWAYAT = "sahamcuan-riwayat";
+export const KUNCI_RIWAYAT = "sahamcuan-riwayat-v2";
 const MAKS_ENTRI = 5;
 
 export type EntriRiwayat = {

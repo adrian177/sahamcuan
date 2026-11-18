@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { bacaRiwayat, tambahRiwayat } from "@/lib/history";
+import { bacaRiwayat, tambahRiwayat, KUNCI_RIWAYAT } from "@/lib/history";
 import type { HasilAnalisis } from "@/lib/schema";
 
 function storagePalsu() {
@@ -15,15 +15,18 @@ function hasilDummy(kode: string): HasilAnalisis {
   return {
     dibuatPada: `waktu-${kode}`,
     skenario: "penutupan-hari-ini",
-    kondisiPasar: { arahIhsg: "-", support: "-", resistance: "-", netAsing: "-", sentimenGlobal: "-" },
+    masukRapor: true,
+    kondisiPasar: { arahIhsg: "-", support: "-", resistance: "-", netAsing: "-", sentimenGlobal: "-", ihsg: null },
     saham: [
       {
         kode,
         nama: "Emiten",
-        hargaTerkini: "100",
-        skor: { total: 80, katalis: 80, konsensus: 80, momentum: 80, fundamental: 80 },
+        hargaTerkini: 100,
+        waktuHarga: "w",
+        skor: { total: 80, teknikal: 80, berita: 80 },
+        teknikal: { perubahanHariIni: 1, posisiPenutupan: 0.8, rasioVolume: 1.5, ma20: 95 },
         alasan: [{ poin: "p", sumber: "s", tanggal: "t" }],
-        trading: { entry: "1", target: "2", cutloss: "0" },
+        trading: { entry: 100, target: 102, cutloss: 98 },
         risiko: ["r"],
       },
     ],
@@ -62,9 +65,9 @@ describe("riwayat", () => {
 
   test("data rusak → reset tanpa melempar", () => {
     const s = storagePalsu();
-    s.setItem("sahamcuan-riwayat", "{bukan json");
+    s.setItem("sahamcuan-riwayat-v2", "{bukan json");
     expect(bacaRiwayat(s)).toEqual([]);
-    expect(s.getItem("sahamcuan-riwayat")).toBeNull();
+    expect(s.getItem("sahamcuan-riwayat-v2")).toBeNull();
   });
 
   test("setItem melempar (storage penuh) → tidak melempar, tetap kembalikan daftar", () => {
@@ -73,5 +76,11 @@ describe("riwayat", () => {
     expect(() => tambahRiwayat(penuh, hasilDummy("BBRI"))).not.toThrow();
     const daftar = tambahRiwayat(penuh, hasilDummy("BBCA"));
     expect(daftar[0].kode).toEqual(["BBCA"]);
+  });
+});
+
+describe("kunci riwayat", () => {
+  test("memakai kunci v2 (riwayat lama tidak terbaca)", () => {
+    expect(KUNCI_RIWAYAT).toBe("sahamcuan-riwayat-v2");
   });
 });

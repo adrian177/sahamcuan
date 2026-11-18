@@ -1,6 +1,7 @@
-import type { HasilAnalisis } from "@/lib/schema";
+import type { SahamHasil } from "@/lib/schema";
 
-type Saham = HasilAnalisis["saham"][number];
+const rupiah = (x: number) => `Rp ${x.toLocaleString("id-ID")}`;
+const persen = (x: number, d = 1) => `${x > 0 ? "+" : ""}${x.toLocaleString("id-ID", { maximumFractionDigits: d })}%`;
 
 function BarSkor({ label, nilai }: { label: string; nilai: number }) {
   return (
@@ -14,14 +15,21 @@ function BarSkor({ label, nilai }: { label: string; nilai: number }) {
   );
 }
 
-export default function StockCard({ saham }: { saham: Saham }) {
+export default function StockCard({ saham }: { saham: SahamHasil }) {
+  const t = saham.teknikal;
   return (
     <article className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-4">
       <header className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold text-[#8b5cf6]">{saham.kode}</h3>
           <p className="text-sm text-zinc-400">{saham.nama}</p>
-          <p className="mt-1 text-sm">Harga terkini: <span className="font-semibold">{saham.hargaTerkini}</span></p>
+          <p className="mt-1 text-sm">
+            Harga: <span className="font-semibold tabular-nums">{rupiah(saham.hargaTerkini)}</span>{" "}
+            <span className={t.perubahanHariIni >= 0 ? "text-emerald-400" : "text-rose-400"}>
+              ({persen(t.perubahanHariIni)})
+            </span>
+          </p>
+          <p className="text-xs text-zinc-500">Data bursa: {saham.waktuHarga}</p>
         </div>
         <div className="text-center">
           <div className="text-3xl font-bold tabular-nums text-[#06b6d4]">{saham.skor.total}</div>
@@ -30,11 +38,15 @@ export default function StockCard({ saham }: { saham: Saham }) {
       </header>
 
       <div className="space-y-1.5">
-        <BarSkor label="Katalis (30%)" nilai={saham.skor.katalis} />
-        <BarSkor label="Konsensus (25%)" nilai={saham.skor.konsensus} />
-        <BarSkor label="Momentum (25%)" nilai={saham.skor.momentum} />
-        <BarSkor label="Fundamental (20%)" nilai={saham.skor.fundamental} />
+        <BarSkor label="Teknikal (60%)" nilai={saham.skor.teknikal} />
+        <BarSkor label="Berita (40%)" nilai={saham.skor.berita} />
       </div>
+
+      <p className="text-xs text-zinc-400">
+        Posisi penutupan {Math.round(t.posisiPenutupan * 100)}% · Volume{" "}
+        {t.rasioVolume.toLocaleString("id-ID", { maximumFractionDigits: 1 })}× rata-rata · MA20{" "}
+        {rupiah(Math.round(t.ma20))}
+      </p>
 
       <section>
         <h4 className="mb-1 text-sm font-semibold text-zinc-300">Alasan dipilih</h4>
@@ -51,15 +63,15 @@ export default function StockCard({ saham }: { saham: Saham }) {
       <section className="grid grid-cols-3 gap-2 text-center text-sm">
         <div className="rounded-lg bg-zinc-800 p-2">
           <div className="text-xs text-zinc-500">Entry</div>
-          <div className="font-semibold">{saham.trading.entry}</div>
+          <div className="font-semibold tabular-nums">{rupiah(saham.trading.entry)}</div>
         </div>
         <div className="rounded-lg bg-zinc-800 p-2">
           <div className="text-xs text-zinc-500">Target</div>
-          <div className="font-semibold text-emerald-400">{saham.trading.target}</div>
+          <div className="font-semibold tabular-nums text-emerald-400">{rupiah(saham.trading.target)}</div>
         </div>
         <div className="rounded-lg bg-zinc-800 p-2">
           <div className="text-xs text-zinc-500">Cutloss</div>
-          <div className="font-semibold text-rose-400">{saham.trading.cutloss}</div>
+          <div className="font-semibold tabular-nums text-rose-400">{rupiah(saham.trading.cutloss)}</div>
         </div>
       </section>
 

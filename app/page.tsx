@@ -6,12 +6,13 @@ import { statusSesi, formatWIB } from "@/lib/marketHours";
 import { bacaRiwayat, tambahRiwayat, type EntriRiwayat } from "@/lib/history";
 import StockCard from "@/components/StockCard";
 import HistoryList from "@/components/HistoryList";
+import RaporPanel from "@/components/RaporPanel";
 
 const TAHAP_LOADING = [
-  "Mencari rekomendasi sekuritas terbaru…",
-  "Memeriksa kondisi IHSG & dana asing…",
-  "Memindai katalis & sentimen global…",
-  "Menyusun skor dan memilih saham…",
+  "Mengambil data harga ±95 saham…",
+  "Menyaring tren & volume…",
+  "Memeriksa berita kandidat…",
+  "Menyusun pilihan akhir…",
 ];
 
 const WARNA_BADGE: Record<string, string> = {
@@ -30,6 +31,7 @@ export default function Home() {
   const [galat, setGalat] = useState<string | null>(null);
   const [riwayat, setRiwayat] = useState<EntriRiwayat[]>([]);
   const [bukaGugur, setBukaGugur] = useState(false);
+  const [muatRapor, setMuatRapor] = useState(0);
 
   useEffect(() => {
     setJam(new Date());
@@ -56,6 +58,7 @@ export default function Home() {
       if (!res.ok) throw new Error(data.pesan ?? "Analisis gagal.");
       setHasil(data);
       setRiwayat(tambahRiwayat(window.localStorage, data));
+      setMuatRapor((x) => x + 1);
     } catch (e) {
       setGalat(e instanceof Error ? e.message : "Analisis gagal.");
     } finally {
@@ -97,7 +100,7 @@ export default function Home() {
       </button>
       {memuat && (
         <p className="text-center text-xs text-zinc-500">
-          Analisis memakan waktu 1–2 menit karena mencari data terbaru dari web.
+          Analisis memakan waktu 1–2 menit: data harga dari bursa, lalu berita dari web.
         </p>
       )}
 
@@ -120,12 +123,25 @@ export default function Home() {
           <p className="text-xs text-zinc-500">
             Data diambil: {hasil.dibuatPada} · Skenario:{" "}
             {hasil.skenario === "penutupan-hari-ini" ? "beli di penutupan hari ini" : "beli di pembukaan besok"}
+            {!hasil.masukRapor && " · Tidak masuk rapor (bukan sesi beli di penutupan)"}
           </p>
 
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-sm">
             <h2 className="mb-2 font-semibold text-[#06b6d4]">Kondisi Pasar</h2>
             <dl className="grid grid-cols-1 gap-1 text-zinc-300 sm:grid-cols-2">
-              <div><dt className="inline text-zinc-500">IHSG: </dt><dd className="inline">{hasil.kondisiPasar.arahIhsg}</dd></div>
+              {hasil.kondisiPasar.ihsg && (
+                <div className="sm:col-span-2">
+                  <dt className="inline text-zinc-500">IHSG (data bursa): </dt>
+                  <dd className="inline tabular-nums">
+                    {hasil.kondisiPasar.ihsg.close.toLocaleString("id-ID", { maximumFractionDigits: 2 })}{" "}
+                    <span className={hasil.kondisiPasar.ihsg.perubahanHariIni >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                      ({hasil.kondisiPasar.ihsg.perubahanHariIni > 0 ? "+" : ""}
+                      {hasil.kondisiPasar.ihsg.perubahanHariIni.toLocaleString("id-ID", { maximumFractionDigits: 2 })}%)
+                    </span>
+                  </dd>
+                </div>
+              )}
+              <div><dt className="inline text-zinc-500">Arah IHSG: </dt><dd className="inline">{hasil.kondisiPasar.arahIhsg}</dd></div>
               <div><dt className="inline text-zinc-500">Net asing: </dt><dd className="inline">{hasil.kondisiPasar.netAsing}</dd></div>
               <div><dt className="inline text-zinc-500">Support: </dt><dd className="inline">{hasil.kondisiPasar.support}</dd></div>
               <div><dt className="inline text-zinc-500">Resistance: </dt><dd className="inline">{hasil.kondisiPasar.resistance}</dd></div>
@@ -164,6 +180,8 @@ export default function Home() {
         </section>
       )}
 
+      <RaporPanel muatUlang={muatRapor} />
+
       <HistoryList
         daftar={riwayat}
         onPilih={(e) => {
@@ -175,8 +193,8 @@ export default function Home() {
 
       <footer className="border-t border-zinc-800 pt-4 text-xs leading-relaxed text-zinc-500">
         <strong>Disclaimer:</strong> Aplikasi ini bukan nasihat keuangan. Data diambil dari sumber publik yang
-        bisa tertunda (±10 menit) atau tidak akurat. Level entry/target/cutloss berasal dari analis pihak
-        ketiga. Segala keputusan beli/jual dan risikonya sepenuhnya menjadi tanggung jawab pengguna.
+        bisa tertunda atau tidak akurat. Harga dari Yahoo Finance (tertunda ±10–15 menit). Level
+        entry/target/cutloss dihitung otomatis dari volatilitas (ATR), bukan rekomendasi analis. Segala keputusan beli/jual dan risikonya sepenuhnya menjadi tanggung jawab pengguna.
       </footer>
     </main>
   );
