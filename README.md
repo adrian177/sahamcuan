@@ -10,7 +10,7 @@ sepenuhnya di tangan pengguna.
 1. `npm install`
 2. Salin `.env.local.example` menjadi `.env.local`, isi `GEMINI_API_KEY`
    (buat di https://aistudio.google.com/apikey).
-3. `npm run dev` lalu buka http://localhost:3000
+3. `npm run dev` lalu buka http://localhost:3001
 
 > **Catatan tier:** grounding Google Search membutuhkan project Gemini yang
 > billing-nya aktif (tier berbayar). Model biasa jalan di free tier, tapi
