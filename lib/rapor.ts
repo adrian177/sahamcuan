@@ -20,18 +20,25 @@ export type EntriRapor = {
   highBesok?: number;
   returnPersen?: number;
   naik?: boolean;
+  // true bila saham tidak punya bar di hari bursa berikutnya (mis. suspensi):
+  // tetap tercatat, tapi tidak masuk persen naik / rata-rata return.
+  tidakTernilai?: boolean;
 };
 
 export type RingkasanKelompok = { dinilai: number; persenNaik: number | null; rataReturn: number | null };
 
 export type RingkasanRapor = {
-  pick: RingkasanKelompok & { persenSentuhTarget: number | null };
+  pick: RingkasanKelompok & { persenSentuhTarget: number | null; tidakTernilai: number };
   kandidat: RingkasanKelompok;
   ihsg: RingkasanKelompok;
   terakhir: EntriRapor[];
 };
 
-const MENIT_FINAL = 16 * 60 + 15; // bar harian dianggap final setelah post-trading
+// Bar harian dianggap final jam 17:00 WIB: post-trading selesai 16:15 dan
+// data Yahoo tertunda ±10–15 menit, jadi beri jarak aman.
+const MENIT_FINAL = 17 * 60;
+
+const KODE_KALENDER = "^JKSE";
 
 export function entriDariHasil(h: HasilAnalisis, kandidat: Kandidat[], ihsg: DataSaham | null): EntriRapor[] {
   const perKode = new Map(kandidat.map((k) => [k.kode, k]));
@@ -89,12 +96,20 @@ export function catatRun(rapor: EntriRapor[], baru: EntriRapor[]): EntriRapor[] 
   return [...rapor.filter((e) => !tanggal.has(e.tanggal)), ...baru];
 }
 
-export function nilaiEntri(e: EntriRapor, bars: Bar[], now: Date): EntriRapor {
-  const besok = bars.find((b) => b.tanggal > e.tanggal);
-  if (!besok) return e;
+/**
+ * `kalender` = tanggal hari bursa (dari bar IHSG). Bila ada, "besok" adalah hari
+ * bursa berikutnya; saham tanpa bar di tanggal itu ditandai tidakTernilai.
+ */
+export function nilaiEntri(e: EntriRapor, bars: Bar[], now: Date, kalender?: string[]): EntriRapor {
+  const tanggalBesok = kalender
+    ? kalender.find((t) => t > e.tanggal)
+    : bars.find((b) => b.tanggal > e.tanggal)?.tanggal;
+  if (!tanggalBesok) return e;
   const hariIni = tanggalWIB(now);
-  const final = besok.tanggal < hariIni || (besok.tanggal === hariIni && menitWIB(now) >= MENIT_FINAL);
+  const final = tanggalBesok < hariIni || (tanggalBesok === hariIni && menitWIB(now) >= MENIT_FINAL);
   if (!final) return e;
+  const besok = bars.find((b) => b.tanggal === tanggalBesok);
+  if (!besok) return { ...e, dinilai: true, tidakTernilai: true, tanggalBesok };
   return {
     ...e,
     dinilai: true,
@@ -107,7 +122,7 @@ export function nilaiEntri(e: EntriRapor, bars: Bar[], now: Date): EntriRapor {
 }
 
 function ringkasKelompok(r: EntriRapor[]): RingkasanKelompok {
-  const d = r.filter((e) => e.dinilai);
+  const d = r.filter((e) => e.dinilai && !e.tidakTernilai);
   if (d.length === 0) return { dinilai: 0, persenNaik: null, rataReturn: null };
   return {
     dinilai: d.length,
@@ -118,15 +133,18 @@ function ringkasKelompok(r: EntriRapor[]): RingkasanKelompok {
 
 export function ringkasRapor(r: EntriRapor[]): RingkasanRapor {
   const pick = r.filter((e) => e.jenis === "pick");
-  const pickDinilai = pick.filter((e) => e.dinilai);
+  const pickDinilai = pick.filter((e) => e.dinilai && !e.tidakTernilai);
+  // Pembanding IHSG hanya pada hari-hari yang sama dengan pick yang dinilai.
+  const tanggalPick = new Set(pickDinilai.map((e) => e.tanggal));
   const sentuh = pickDinilai.filter((e) => e.target != null && (e.highBesok ?? 0) >= e.target);
   return {
     pick: {
       ...ringkasKelompok(pick),
       persenSentuhTarget: pickDinilai.length === 0 ? null : (sentuh.length / pickDinilai.length) * 100,
+      tidakTernilai: pick.filter((e) => e.tidakTernilai).length,
     },
     kandidat: ringkasKelompok(r.filter((e) => e.jenis === "kandidat")),
-    ihsg: ringkasKelompok(r.filter((e) => e.jenis === "ihsg")),
+    ihsg: ringkasKelompok(r.filter((e) => e.jenis === "ihsg" && tanggalPick.has(e.tanggal))),
     terakhir: [...pick].sort((a, b) => b.tanggal.localeCompare(a.tanggal)).slice(0, 20),
   };
 }
@@ -141,7 +159,18 @@ export async function perbaruiPenilaian(
   const kode = [...new Set(r.filter(perlu).map((e) => e.kode))];
 
   const barsPerKode = new Map<string, Bar[]>();
+  let kalender: string[] | undefined;
+  if (kode.length > 0) {
+    try {
+      const ihsg = await ambil(KODE_KALENDER);
+      barsPerKode.set(KODE_KALENDER, ihsg.bars);
+      kalender = ihsg.bars.map((b) => b.tanggal);
+    } catch (e) {
+      console.error("Rapor: kalender bursa (IHSG) tidak tersedia:", e);
+    }
+  }
   for (const k of kode) {
+    if (barsPerKode.has(k)) continue;
     try {
       barsPerKode.set(k, (await ambil(k)).bars);
     } catch (e) {
@@ -153,7 +182,7 @@ export async function perbaruiPenilaian(
   const rapor = r.map((e) => {
     const bars = barsPerKode.get(e.kode);
     if (!perlu(e) || !bars) return e;
-    const baru = nilaiEntri(e, bars, now);
+    const baru = nilaiEntri(e, bars, now, kalender);
     if (baru !== e) berubah = true;
     return baru;
   });

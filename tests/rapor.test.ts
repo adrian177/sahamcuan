@@ -35,18 +35,38 @@ describe("nilaiEntri", () => {
     expect(e.returnPersen).toBeCloseTo(1);
   });
 
+  test("bar besok = hari ini 16:30 → belum final (delay Yahoo), belum dinilai", () => {
+    const bars = [bar("2026-07-17"), bar("2026-07-20", { close: 990 })];
+    expect(nilaiEntri(beli, bars, new Date("2026-07-20T16:30:00+07:00")).dinilai).toBe(false);
+  });
+
   test("bar besok = hari ini sebelum 16:15 → belum dinilai", () => {
     const bars = [bar("2026-07-17"), bar("2026-07-20", { close: 990 })];
     expect(nilaiEntri(beli, bars, new Date("2026-07-20T15:00:00+07:00")).dinilai).toBe(false);
   });
 
-  test("bar besok = hari ini setelah 16:15 → dinilai, turun", () => {
+  test("bar besok = hari ini setelah 17:00 → dinilai, turun", () => {
     const bars = [bar("2026-07-17"), bar("2026-07-20", { close: 990 })];
-    expect(nilaiEntri(beli, bars, new Date("2026-07-20T16:20:00+07:00"))).toMatchObject({ dinilai: true, naik: false });
+    expect(nilaiEntri(beli, bars, new Date("2026-07-20T17:05:00+07:00"))).toMatchObject({ dinilai: true, naik: false });
   });
 
   test("belum ada bar setelah tanggal beli → tidak berubah", () => {
     expect(nilaiEntri(beli, [bar("2026-07-17")], new Date("2026-07-20T09:00:00+07:00"))).toBe(beli);
+  });
+
+  test("kalender bursa: saham tanpa bar di hari bursa berikutnya → tidak ternilai, bukan bar minggu depan", () => {
+    const bars = [bar("2026-07-17"), bar("2026-07-27", { close: 1200 })]; // suspensi seminggu
+    const kalender = ["2026-07-17", "2026-07-20", "2026-07-21"];
+    const e = nilaiEntri(beli, bars, new Date("2026-07-28T09:00:00+07:00"), kalender);
+    expect(e).toMatchObject({ dinilai: true, tidakTernilai: true, tanggalBesok: "2026-07-20" });
+    expect(e.closeBesok).toBeUndefined();
+  });
+
+  test("kalender bursa: bar hari bursa berikutnya ada → dinilai normal", () => {
+    const bars = [bar("2026-07-17"), bar("2026-07-20", { close: 1010 })];
+    const e = nilaiEntri(beli, bars, new Date("2026-07-21T09:00:00+07:00"), ["2026-07-17", "2026-07-20"]);
+    expect(e).toMatchObject({ dinilai: true, naik: true, tanggalBesok: "2026-07-20" });
+    expect(e.tidakTernilai).toBeUndefined();
   });
 
   test("harga sama dengan beli → tidak dihitung naik", () => {
@@ -89,10 +109,24 @@ describe("ringkasRapor", () => {
     const kand: EntriRapor = { ...naik, kode: "CCCC", jenis: "kandidat" };
     const belum: EntriRapor = { ...beli, kode: "DDDD", tanggal: "2026-07-20" };
     const r = ringkasRapor([naik, turun, kand, belum]);
-    expect(r.pick).toEqual({ dinilai: 2, persenNaik: 50, rataReturn: 0, persenSentuhTarget: 50 });
+    expect(r.pick).toEqual({ dinilai: 2, persenNaik: 50, rataReturn: 0, persenSentuhTarget: 50, tidakTernilai: 0 });
     expect(r.kandidat).toEqual({ dinilai: 1, persenNaik: 100, rataReturn: 1 });
     expect(r.ihsg.dinilai).toBe(0);
     expect(r.terakhir.map((e) => e.kode)).toEqual(["DDDD", "AAAA", "BBBB"]);
+  });
+
+  test("pick tidak ternilai dihitung terpisah, tidak masuk persen naik", () => {
+    const naik: EntriRapor = { ...beli, dinilai: true, closeBesok: 1010, highBesok: 1010, returnPersen: 1, naik: true };
+    const susp: EntriRapor = { ...beli, kode: "SUSP", dinilai: true, tidakTernilai: true, tanggalBesok: "2026-07-20" };
+    const r = ringkasRapor([naik, susp]);
+    expect(r.pick).toMatchObject({ dinilai: 1, persenNaik: 100, tidakTernilai: 1 });
+  });
+
+  test("IHSG hanya dihitung pada tanggal yang punya pick dinilai", () => {
+    const pick: EntriRapor = { ...beli, dinilai: true, closeBesok: 1010, highBesok: 1010, returnPersen: 1, naik: true };
+    const ihsgSama: EntriRapor = { ...beli, kode: "^JKSE", jenis: "ihsg", target: null, dinilai: true, returnPersen: 0.5, naik: true };
+    const ihsgLain: EntriRapor = { ...ihsgSama, tanggal: "2026-07-16", returnPersen: -2, naik: false };
+    expect(ringkasRapor([pick, ihsgSama, ihsgLain]).ihsg).toEqual({ dinilai: 1, persenNaik: 100, rataReturn: 0.5 });
   });
 });
 
@@ -133,9 +167,22 @@ describe("perbaruiPenilaian", () => {
       },
       new Date("2026-07-21T09:00:00+07:00"),
     );
-    expect(panggil.sort()).toEqual(["AAAA", "GAGL"]);
+    expect(panggil.sort()).toEqual(["AAAA", "GAGL", "^JKSE"]);
     expect(hasil.berubah).toBe(true);
     expect(hasil.rapor.filter((e) => e.dinilai)).toHaveLength(2);
+  });
+
+  test("memakai bar IHSG sebagai kalender bursa", async () => {
+    const r: EntriRapor[] = [beli];
+    const hasil = await perbaruiPenilaian(
+      r,
+      async (kode) =>
+        kode === "^JKSE"
+          ? { kode, nama: kode, bars: [bar("2026-07-17"), bar("2026-07-20"), bar("2026-07-21")] }
+          : { kode, nama: kode, bars: [bar("2026-07-17"), bar("2026-07-21", { close: 1100 })] },
+      new Date("2026-07-22T09:00:00+07:00"),
+    );
+    expect(hasil.rapor[0]).toMatchObject({ dinilai: true, tidakTernilai: true, tanggalBesok: "2026-07-20" });
   });
 
   test("entri hari ini tidak diambil", async () => {

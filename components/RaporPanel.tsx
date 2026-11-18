@@ -67,9 +67,15 @@ export default function RaporPanel({ muatUlang }: { muatUlang: number }) {
             <tbody>
               <Baris label="Pick AI" k={rapor.pick} satuan="dinilai" />
               <Baris label="Saringan saja" k={rapor.kandidat} satuan="dinilai" />
-              <Baris label="IHSG" k={rapor.ihsg} satuan="hari" />
+              <Baris label="IHSG (hari sama)" k={rapor.ihsg} satuan="hari" />
             </tbody>
           </table>
+          {rapor.pick.tidakTernilai > 0 && (
+            <p className="mt-2 text-xs text-amber-400">
+              {rapor.pick.tidakTernilai} pick tidak ternilai (tidak diperdagangkan di hari bursa berikutnya,
+              mis. suspensi) — tidak masuk persentase.
+            </p>
+          )}
           {rapor.pick.persenSentuhTarget != null && (
             <p className="mt-2 text-xs text-zinc-500">
               {angka(rapor.pick.persenSentuhTarget)}% pick sempat menyentuh target keesokan harinya.
@@ -86,8 +92,14 @@ export default function RaporPanel({ muatUlang }: { muatUlang: number }) {
                     {e.tanggal} <span className="font-semibold text-zinc-300">{e.kode}</span> beli{" "}
                     {e.hargaBeli.toLocaleString("id-ID")}
                   </span>
-                  <span className={e.dinilai ? (e.naik ? "text-emerald-400" : "text-rose-400") : "text-zinc-500"}>
-                    {e.dinilai
+                  <span
+                    className={
+                      e.tidakTernilai ? "text-amber-400" : e.dinilai ? (e.naik ? "text-emerald-400" : "text-rose-400") : "text-zinc-500"
+                    }
+                  >
+                    {e.tidakTernilai
+                      ? "tidak ternilai"
+                      : e.dinilai
                       ? `besok ${e.closeBesok?.toLocaleString("id-ID")} (${persenReturn(e.returnPersen ?? null)})`
                       : "menunggu"}
                   </span>
