@@ -64,6 +64,12 @@ describe("catatRun", () => {
     const r = catatRun([{ ...beli, tanggal: "2026-07-16" }], [beli]);
     expect(r).toHaveLength(2);
   });
+  test("entri baru bertanggal campur → semua tanggal itu diganti, tanpa dobel", () => {
+    const lama = [beli, { ...beli, tanggal: "2026-07-20", kode: "LAMA" }];
+    const baru = [{ ...beli, kode: "XXXX" }, { ...beli, tanggal: "2026-07-20", kode: "YYYY" }];
+    expect(catatRun(lama, baru).map((e) => e.kode).sort()).toEqual(["XXXX", "YYYY"]);
+  });
+
   test("baru kosong → rapor tidak berubah", () => {
     expect(catatRun([beli], [])).toEqual([beli]);
   });

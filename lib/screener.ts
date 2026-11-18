@@ -51,11 +51,21 @@ export function saring(
 ): { lolos: Kandidat[]; gugur: { kode: string; alasan: string }[] } {
   const lolos: Kandidat[] = [];
   const gugur: { kode: string; alasan: string }[] = [];
+  // Tanggal bar terbaru di seluruh batch; saham tanpa bar di tanggal itu
+  // (suspensi / data basi) tidak boleh dinilai seolah datanya hari ini.
+  const tanggalTerbaru = data.reduce((t, d) => {
+    const tg = d.bars.at(-1)?.tanggal ?? "";
+    return tg > t ? tg : t;
+  }, "");
 
   for (const d of data) {
     const ind = hitungIndikator(d.bars);
     if (!ind) {
       gugur.push({ kode: d.kode, alasan: "Data harga kurang" });
+      continue;
+    }
+    if (d.bars[d.bars.length - 1].tanggal !== tanggalTerbaru) {
+      gugur.push({ kode: d.kode, alasan: "Data harga hari ini belum tersedia" });
       continue;
     }
     const alasan = alasanGugurTeknikal(ind);

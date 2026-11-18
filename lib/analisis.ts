@@ -6,7 +6,9 @@ import { saring, type DataSaham, type Kandidat } from "@/lib/screener";
 import { hitungIndikator, type Indikator } from "@/lib/indicators";
 import { levelTrading, skorTotal } from "@/lib/trading";
 import { mintaKeputusan } from "@/lib/gemini";
-import { skenario, formatWIB } from "@/lib/marketHours";
+import { skenario, formatWIB, menitWIB, tanggalWIB } from "@/lib/marketHours";
+
+const MENIT_BUKA = 9 * 60;
 import { catatHasilKeRapor } from "@/lib/raporStore";
 import type { HasilAnalisis, KeputusanGemini, SahamHasil } from "@/lib/schema";
 
@@ -127,6 +129,16 @@ export async function analisisSaham(depsSebagian: Partial<DepsAnalisis> = {}): P
     const keputusan = await deps.putuskan(lolos, now);
     hasil = gabungkanHasil({ now, kandidat: lolos, keputusan, ihsg });
   }
+
+  // Rapor hanya untuk run di jam bursa hari ini, dengan data bertanggal hari
+  // ini. Run pagi sebelum 09:00 atau di hari libur bursa (bar terbaru =
+  // kemarin) tidak boleh menimpa catatan hari bursa sebelumnya.
+  const tanggalTerbaru = data.berhasil.reduce((t, d) => {
+    const tg = d.bars.at(-1)?.tanggal ?? "";
+    return tg > t ? tg : t;
+  }, "");
+  hasil.masukRapor =
+    hasil.masukRapor && menitWIB(now) >= MENIT_BUKA && tanggalTerbaru === tanggalWIB(now);
 
   if (hasil.masukRapor) {
     await deps.catatRapor(hasil, lolos, ihsgData);

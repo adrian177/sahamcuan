@@ -85,8 +85,8 @@ export function entriDariHasil(h: HasilAnalisis, kandidat: Kandidat[], ihsg: Dat
 
 export function catatRun(rapor: EntriRapor[], baru: EntriRapor[]): EntriRapor[] {
   if (baru.length === 0) return rapor;
-  const tanggal = baru[0].tanggal;
-  return [...rapor.filter((e) => e.tanggal !== tanggal), ...baru];
+  const tanggal = new Set(baru.map((e) => e.tanggal));
+  return [...rapor.filter((e) => !tanggal.has(e.tanggal)), ...baru];
 }
 
 export function nilaiEntri(e: EntriRapor, bars: Bar[], now: Date): EntriRapor {

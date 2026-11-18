@@ -26,14 +26,16 @@ function depsPalsu(o: {
   putuskan?: DepsAnalisis["putuskan"];
   catatRapor?: DepsAnalisis["catatRapor"];
   now?: Date;
+  akhir?: string;
 } = {}): Partial<DepsAnalisis> {
+  const akhir = o.akhir ?? "2026-07-20";
   const data: DataSaham[] = o.semuaTurun
-    ? [sahamTurun("AAAA"), sahamTurun("BBBB"), sahamTurun("CCCC")]
-    : [sahamSehat("AAAA", 1), sahamSehat("BBBB", 0.8), sahamTurun("CCCC")];
+    ? [sahamTurun("AAAA", akhir), sahamTurun("BBBB", akhir), sahamTurun("CCCC", akhir)]
+    : [sahamSehat("AAAA", 1, akhir), sahamSehat("BBBB", 0.8, akhir), sahamTurun("CCCC", akhir)];
   const jumlahGagal = o.persenGagal ? Math.round((data.length * o.persenGagal) / (1 - o.persenGagal)) : 0;
   return {
     ambil: async () => ({ berhasil: data, gagal: Array.from({ length: jumlahGagal }, (_, i) => `GGL${i}`) }),
-    ambilIhsg: async () => ({ kode: "^JKSE", nama: "IHSG", bars: buatBars(Array.from({ length: 30 }, (_, i) => 7000 + i)) }),
+    ambilIhsg: async () => ({ kode: "^JKSE", nama: "IHSG", bars: buatBars(Array.from({ length: 30 }, (_, i) => 7000 + i), { akhir }) }),
     putuskan: o.putuskan ?? (async () => keputusan(o.pilih ?? ["AAAA"])),
     catatRapor: o.catatRapor ?? (async () => {}),
     now: () => o.now ?? SENIN_1530,
@@ -82,6 +84,20 @@ describe("analisisSaham", () => {
   test("run hari Sabtu → masukRapor false, catatRapor tidak dipanggil", async () => {
     const catatRapor = vi.fn();
     const h = await analisisSaham(depsPalsu({ now: new Date("2026-07-25T15:30:00+07:00"), catatRapor }));
+    expect(h.masukRapor).toBe(false);
+    expect(catatRapor).not.toHaveBeenCalled();
+  });
+
+  test("run Selasa 07:30 dengan bar terakhir Senin → tidak masuk rapor", async () => {
+    const catatRapor = vi.fn(async () => {});
+    const h = await analisisSaham(depsPalsu({ now: new Date("2026-07-21T07:30:00+07:00"), catatRapor }));
+    expect(h.masukRapor).toBe(false);
+    expect(catatRapor).not.toHaveBeenCalled();
+  });
+
+  test("hari kerja jam bursa tapi bar terbaru kemarin (libur bursa) → tidak masuk rapor", async () => {
+    const catatRapor = vi.fn(async () => {});
+    const h = await analisisSaham(depsPalsu({ now: new Date("2026-07-21T15:30:00+07:00"), catatRapor }));
     expect(h.masukRapor).toBe(false);
     expect(catatRapor).not.toHaveBeenCalled();
   });

@@ -66,6 +66,12 @@ describe("saring", () => {
     expect(hasil.lolos.map((k) => k.kode)).toEqual(["BBBB"]);
   });
 
+  test("saham tanpa bar di tanggal terbaru (data basi) gugur", () => {
+    const hasil = saring([sahamSehat("BARU", 1, "2026-07-20"), sahamSehat("BASI", 1, "2026-07-17")]);
+    expect(hasil.lolos.map((k) => k.kode)).toEqual(["BARU"]);
+    expect(hasil.gugur).toContainEqual({ kode: "BASI", alasan: "Data harga hari ini belum tersedia" });
+  });
+
   test("saham suspensi (volume nol) gugur, tidak lolos", () => {
     const s = sahamSehat("SUSP", 1);
     s.bars.forEach((b) => (b.volume = 0));
