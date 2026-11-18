@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Indikator } from "@/lib/indicators";
 import { alasanGugurTeknikal, saring, skorTeknikal, type DataSaham } from "@/lib/screener";
-import { buatBars } from "./helpers/bars";
+import { buatBars, sahamSehat } from "./helpers/bars";
 
 function indOk(o: Partial<Indikator> = {}): Indikator {
   return {
@@ -50,17 +50,6 @@ describe("skorTeknikal", () => {
     expect(jauh).toBeLessThan(dekat);
   });
 });
-
-// Saham sehat: tren naik, volume besar, bar terakhir ditutup dekat high.
-function sahamSehat(kode: string, posisi: number): DataSaham {
-  const closes = Array.from({ length: 30 }, (_, i) => 1000 + 5 * i);
-  const vol = [...Array(29).fill(30_000_000), 60_000_000];
-  const bars = buatBars(closes, { volume: vol });
-  const akhir = bars[bars.length - 1];
-  akhir.low = akhir.close - 10 * posisi;
-  akhir.high = akhir.close + 10 * (1 - posisi);
-  return { kode, nama: `PT ${kode}`, bars };
-}
 
 describe("saring", () => {
   test("urut skor menurun, potong n, data pendek gugur", () => {

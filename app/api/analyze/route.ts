@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { analisisSaham } from "@/lib/gemini";
+import { analisisSaham, GalatDataHarga } from "@/lib/analisis";
 
 export const maxDuration = 300;
 
@@ -25,7 +25,9 @@ export async function POST() {
     const msg = e instanceof Error ? e.message : String(e);
 
     let pesan = "Analisis gagal karena kesalahan tak terduga. Tunggu sebentar lalu coba lagi.";
-    if (status === 401 || /api[_ ]?key|unauthenticated/i.test(msg)) {
+    if (e instanceof GalatDataHarga) {
+      pesan = "Data harga dari Yahoo Finance tidak tersedia saat ini. Coba lagi beberapa menit lagi.";
+    } else if (status === 401 || /api[_ ]?key|unauthenticated/i.test(msg)) {
       pesan = "API key Gemini tidak valid. Periksa GEMINI_API_KEY di .env.local.";
     } else if (status === 403 || /permission[_ ]?denied/i.test(msg)) {
       pesan = "Akses Gemini ditolak (403). Pastikan GEMINI_API_KEY valid dan Gemini API aktif untuk project Anda.";
