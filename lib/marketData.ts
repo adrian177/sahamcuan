@@ -29,8 +29,13 @@ export function parseChartYahoo(json: unknown): { nama: string; bars: Bar[]; wak
   hasil.timestamp.forEach((waktu, i) => {
     const [open, high, low, close, volume] = [q.open[i], q.high[i], q.low[i], q.close[i], q.volume[i]];
     if ([open, high, low, close, volume].some((v) => v == null)) return;
+    // Hari tanpa transaksi kadang berisi 0 untuk OHLC — merusak ATR & perubahan harga.
+    if ([open, high, low, close].some((v) => v! <= 0)) return;
+    const tanggal = tanggalWIB(new Date(waktu * 1000));
+    // Yahoo kadang mengirim dua bar untuk hari berjalan: simpan yang terakhir.
+    if (bars.length > 0 && bars[bars.length - 1].tanggal === tanggal) bars.pop();
     bars.push({
-      tanggal: tanggalWIB(new Date(waktu * 1000)),
+      tanggal,
       waktu,
       open: open!,
       high: high!,

@@ -24,11 +24,15 @@ export const KeputusanGeminiSchema = z.object({
       z.object({
         kode: z.string().min(1),
         skorBerita: Skor100,
-        alasan: z.array(Alasan).min(1).max(4),
-        risiko: z.array(z.string().min(1)).min(1),
+        // Longgar: kelebihan dipotong, bukan menggagalkan panggilan Gemini berbayar.
+        alasan: z
+          .array(Alasan)
+          .min(1)
+          .transform((a) => a.slice(0, 4)),
+        risiko: z.array(z.string().min(1)),
       }),
-    )
-    .max(3),
+    ),
+  // Jumlah pilihan dibatasi 3 oleh saringPilihan (lib/gemini.ts).
   ditolak: z.array(z.object({ kode: z.string().min(1), alasan: z.string().min(1) })).optional().default([]),
   catatan: z.string().optional(),
 });

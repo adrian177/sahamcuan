@@ -27,6 +27,36 @@ describe("parseChartYahoo", () => {
     expect(parseChartYahoo(fixture).waktuPasar).toBe(fixture.chart.result[0].meta.regularMarketTime);
   });
 
+  test("bar dengan OHLC 0 dibuang, bar ganda di tanggal sama → simpan yang terakhir", () => {
+    const t = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+    const json = {
+      chart: {
+        result: [
+          {
+            meta: { symbol: "TEST.JK", regularMarketTime: t("2026-07-21T15:40:00+07:00") },
+            timestamp: [t("2026-07-17T09:00:00+07:00"), t("2026-07-20T09:00:00+07:00"), t("2026-07-21T09:00:00+07:00"), t("2026-07-21T15:40:00+07:00")],
+            indicators: {
+              quote: [
+                {
+                  open: [100, 0, 102, 102],
+                  high: [105, 0, 106, 108],
+                  low: [99, 0, 101, 101],
+                  close: [104, 103, 103, 107],
+                  volume: [10, 0, 5, 9],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+    const { bars } = parseChartYahoo(json);
+    expect(bars.map((b) => [b.tanggal, b.close])).toEqual([
+      ["2026-07-17", 104],
+      ["2026-07-21", 107],
+    ]);
+  });
+
   test("bentuk salah → throw", () => {
     expect(() => parseChartYahoo({ chart: { result: null } })).toThrow();
     expect(() => parseChartYahoo("bukan json")).toThrow();

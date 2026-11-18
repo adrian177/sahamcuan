@@ -29,8 +29,14 @@ describe("KeputusanGeminiSchema", () => {
     const rusak = { ...keputusanContoh, pilihan: [{ ...pilihanContoh, skorBerita: 120 }] };
     expect(() => KeputusanGeminiSchema.parse(rusak)).toThrow();
   });
-  test("lebih dari 3 pilihan ditolak", () => {
-    expect(() => KeputusanGeminiSchema.parse({ ...keputusanContoh, pilihan: Array(4).fill(pilihanContoh) })).toThrow();
+  test("lebih dari 3 pilihan tetap diterima (dipotong oleh saringPilihan, panggilan tidak gagal)", () => {
+    expect(KeputusanGeminiSchema.parse({ ...keputusanContoh, pilihan: Array(4).fill(pilihanContoh) }).pilihan).toHaveLength(4);
+  });
+  test("alasan lebih dari 4 dipotong ke 4, risiko kosong diterima", () => {
+    const banyak = { ...pilihanContoh, alasan: Array(6).fill(pilihanContoh.alasan[0]), risiko: [] };
+    const k = KeputusanGeminiSchema.parse({ ...keputusanContoh, pilihan: [banyak] });
+    expect(k.pilihan[0].alasan).toHaveLength(4);
+    expect(k.pilihan[0].risiko).toEqual([]);
   });
 });
 
