@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { statusSesi, skenario, formatWIB } from "@/lib/marketHours";
+import { statusSesi, skenario, formatWIB, tanggalWIB, menitWIB } from "@/lib/marketHours";
 
 // Helper: buat Date dari jam WIB (UTC+7). 2026-07-20 adalah Senin.
 function wib(tanggal: string, jam: string): Date {
@@ -68,5 +68,14 @@ describe("skenario", () => {
 describe("formatWIB", () => {
   test("mengandung 'WIB'", () => {
     expect(formatWIB(wib("2026-07-20", "15:30"))).toContain("WIB");
+  });
+});
+
+describe("tanggalWIB & menitWIB", () => {
+  test("tanggalWIB melewati tengah malam UTC", () => {
+    expect(tanggalWIB(new Date("2026-07-20T18:00:00Z"))).toBe("2026-07-21");
+  });
+  test("menitWIB", () => {
+    expect(menitWIB(wib("2026-07-20", "16:15"))).toBe(16 * 60 + 15);
   });
 });

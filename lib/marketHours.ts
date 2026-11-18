@@ -43,6 +43,14 @@ export function skenario(now: Date): "penutupan-hari-ini" | "pembukaan-besok" {
   return "pembukaan-besok";
 }
 
+export function tanggalWIB(d: Date): string {
+  return new Date(d.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+}
+
+export function menitWIB(d: Date): number {
+  return keWIB(d).menit;
+}
+
 export function formatWIB(now: Date): string {
   const teks = new Intl.DateTimeFormat("id-ID", {
     timeZone: "Asia/Jakarta",
